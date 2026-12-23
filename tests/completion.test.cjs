@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '../smartball/index.html'), 'utf8');
 
 for (const [stage, name] of ['EASY', 'NORMAL', 'VERY HARD'].entries()) {
   test(`${name}: AI AUTO fills all 16 holes with exactly 16 consecutive shots`, { timeout: 180000 }, async () => {

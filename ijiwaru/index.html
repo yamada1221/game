@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>いじわるな一本道</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light;--sky:#ff9aa8;--plum:#4a1942;--ink:#260d22;--cream:#fff5df;--sun:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100dvh;background:var(--sky);color:var(--ink);font:700 16px/1.5 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip;word-break:auto-phrase}
+main{width:min(100% - 32px,960px,max(328px,(100dvh - 270px)*16/9));margin:auto;padding-block:16px 24px}
+button{font:inherit;color:var(--ink);background:var(--cream);border:3px solid var(--ink);border-radius:14px;min-height:44px;padding:4px 16px;cursor:pointer}
+button:focus-visible,canvas:focus-visible{outline:4px solid var(--cream);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>
+header{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:end;justify-content:space-between}
+h1{font:400 clamp(26px,5vw,40px)/1.1 "Dela Gothic One",sans-serif;margin:0}
+header p{margin:0}header b{font:400 22px "Dela Gothic One",sans-serif}
+#say{position:relative;margin:12px 0 14px;padding:10px 18px;background:var(--cream);border:3px solid var(--ink);border-radius:18px;min-height:72px;display:flex;align-items:center;font-size:17px}
+#say::after{content:"";position:absolute;left:50%;bottom:-11px;width:16px;height:16px;background:var(--cream);border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(45deg)}
+</style>
+<header><h1>いじわるな一本道</h1><p><b id="stN">1</b> / <span id="nN">8</span>面　ミス <b id="dN">0</b>回</p></header>
+<div id="say" aria-live="polite">右の扉に入るだけ。ね、かんたんでしょ？</div>
+<style>
+#box{position:relative;border:4px solid var(--ink);border-radius:20px;overflow:hidden;background:var(--plum)}
+canvas{display:block;width:100%;aspect-ratio:16/9;touch-action:none}
+#over{position:absolute;inset:0;display:grid;place-content:safe center;justify-items:center;gap:10px;text-align:center;padding:12px;background:#260d22d9;color:var(--cream);overflow:auto}
+#over h2{font:400 clamp(22px,5vw,40px)/1.15 "Dela Gothic One",sans-serif;margin:0}#over p{margin:0;max-width:34em}
+@media(max-width:500px){#over{gap:6px;padding:4px;font-size:14px}}#more{display:flex;gap:10px}#go{background:var(--sun);font-size:18px;padding-inline:28px}
+</style>
+<div id="box"><canvas id="cv" tabindex="0" aria-label="ゲーム画面"></canvas>
+<div id="over"><h2 id="oh">全8面、罠だらけ</h2><p id="op">← → で移動、スペースでジャンプ。スマホは下のボタン。</p><button id="go">どうせ無理だけど始める</button><div id="more"><button id="ura">裏面</button><button id="toku">特別面</button></div></div></div>
+<style>
+#pad{display:none;grid-template-columns:1fr 1fr 2fr;gap:10px;margin-top:12px}
+#pad button{min-height:72px;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+@media (pointer:coarse){#pad{display:grid}}
+#sub{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
+#sub span{font-size:14px;margin-left:auto}
+</style>
+<div id="pad"><button id="pl" aria-label="左">◀</button><button id="pr" aria-label="右">▶</button><button id="pj">ジャンプ</button></div>
+<div id="sub"><button id="re">やり直す（R）</button><button id="snd" aria-pressed="true">音 あり</button><button id="quit" hidden>降参する</button><span id="best"></span></div>
+</main>
+<script id="engine">
+// ゲームのルールだけ（描画なし）。step() を1/60秒ごとに呼ぶ。
+const FLOOR=280,PW=18,PH=22;
+const fl=(x,x2,o={})=>({x,y:FLOOR,w:x2-x,h:90,...o});
+const sp=(x,w,o={})=>({x,y:FLOOR-18,w,h:18,...o});
+const near=(v,t,d)=>v<t?Math.min(t,v+d):Math.max(t,v-d);
+const STAGES=[
+{name:'まっすぐ歩くだけ',hi:'右の扉に入るだけ。ね、かんたんでしょ？',
+ die:'あ、そこの床、さっきまであったのにね。',hint:'床は近づくと抜けるよ。手前で止まって、跳べば？',
+ make:()=>({solids:[fl(0,330),fl(330,405,{id:'a'}),fl(405,640)]}),
+ tick(s){if(s.p.x>285)s.get('a').drop=1}},
+{name:'見えてる針',hi:'針、ちゃんと見えるように置いといたよ。親切でしょ。',
+ die:'針が動かないなんて、誰か言った？',hint:'ぎりぎりまで寄ると針が先に動くよ。跳ぶのはそのあと。',
+ make:()=>({solids:[fl(0,640)],spikes:[sp(270,36,{id:'a'}),sp(490,30,{id:'b',y:FLOOR})]}),
+ tick(s){const a=s.get('a'),b=s.get('b');if(s.p.x>195)s.f.a=1;if(s.f.a)a.x=near(a.x,345,5);if(s.p.x>425)s.f.b=1;if(s.f.b)b.y=near(b.y,FLOOR-18,4)}},
+{name:'はずかしがりの扉',hi:'今回は罠なし。扉がちょっと人見知りなだけ。',
+ die:'帰り道が安全だと思った？ かわいい。',hint:'扉は左へ逃げるよ。戻るとき、まん中の床に気をつけて。',
+ make:()=>({p:{x:110},door:{x:590},solids:[fl(0,280),fl(280,350,{id:'a'}),fl(350,640)]}),
+ tick(s){if(s.p.x>515)s.f.a=1;if(s.f.a){s.door.x=near(s.door.x,30,12);s.door.run=s.door.x>30;if(s.p.x<395)s.get('a').drop=1}}},
+{name:'頭上注意',hi:'あぶない石には「！」を書いておいたよ。',
+ die:'「！」がないから安全、とは書いてないよ。',hint:'まん中の石だけ、少し手前で落ちてくる。待ってから越えて。',
+ make:()=>({solids:[fl(0,640),{x:160,y:-6,w:56,h:56,mark:1},{x:300,y:-6,w:56,h:56,id:'a'},{x:430,y:-6,w:56,h:56,id:'b',mark:1}]}),
+ tick(s){if(s.p.x>250)s.get('a').fall=1;if(s.p.x>455)s.get('b').fall=1}},
+{name:'操作はそのまま',hi:'矢印キーの使い方、もう覚えたよね？',
+ die:'右を押したのに？ 不思議だねえ。',hint:'まん中の線から先は左右が逆。左を押すと右へ進むよ。',
+ make:()=>({solids:[fl(0,170),fl(230,400),fl(460,640)],line:310}),
+ tick(s){if(s.p.x>310&&!s.f.a){s.f.a=1;s.flip=!s.flip;s.ev.push('flip')}}},
+{name:'親切な足場',hi:'足場を置いといたよ。足りないかもだけど。',
+ die:'足場が足りない？ よく見て。見えないけど。',hint:'2つめの足場から右へ跳んで。見えない足場がひとつあるよ。',
+ make:()=>({solids:[fl(0,130),{x:190,y:270,w:60,h:16},{x:310,y:270,w:60,h:16,id:'b'},{x:425,y:245,w:44,h:16,id:'c',ghost:1},fl(530,640)]}),
+ tick(s){const b=s.get('b'),c=s.get('c');if(s.on==='b')s.f.b=1;if(s.f.b&&++s.f.b>26)b.drop=1;if(s.on==='c')c.ghost=0}},
+{name:'出口はあちら',hi:'「出口」って書いてあるでしょ。字は読める？',
+ die:'看板を信じたの？ このゲームで？',hint:'きみ、どこから入ってきたんだっけ。うしろ、見た？',
+ make:()=>({p:{x:95},door:{x:30,back:1},fake:{x:590,sign:1},solids:[fl(0,250),fl(315,640)],spikes:[sp(430,36)]}),
+ tick(s){}},
+{name:'なにもしないよ',hi:'最後は何もしない。ほんと。信じて、歩いて。',
+ die:'歩いてって言ったのに。信用ないなあ。',hint:'今度だけは本当。跳ばずに、右へ歩くだけ。',
+ make:()=>({solids:[fl(0,640)],spikes:[sp(180,36,{id:'a'}),sp(310,36,{id:'b'}),sp(440,36,{id:'c'}),{x:0,y:-20,w:640,h:18,id:'top',down:1}]}),
+ tick(s){for(const k of'abc'){const a=s.get(k);if(s.p.x>a.x-62)a.y=near(a.y,FLOOR+4,3)}if(s.jumped)s.get('top').y+=14}},
+// ここから裏面。見た目は表と同じで、表の避け方が罠になる
+{name:'まっすぐ歩くだけ',hi:'おかえり。床が抜ける場所、覚えてるよね？',
+ die:'抜けるのは手前の床、って思ったでしょ。',hint:'手前の床は抜けない。その先が抜けるから、奥まで歩いてから跳んで。',
+ make:()=>({solids:[fl(0,330),fl(330,405),fl(405,475,{id:'a'}),fl(475,640)]}),
+ tick(s){if(s.p.x>345||(s.jumped&&s.p.x>200))s.get('a').drop=1}},
+{name:'見えてる針',hi:'寄ると針が逃げるんだったね。寄ってみて。',
+ die:'逃げるとは言ったけど、どっちへかは言ってない。',hint:'最初の針は向かってくる。すぐ跳んで。次の針は扉のすぐ手前。',
+ make:()=>({solids:[fl(0,640)],spikes:[sp(270,36,{id:'a'}),sp(550,30,{id:'b',y:FLOOR})]}),
+ tick(s){const a=s.get('a'),b=s.get('b');if(s.p.x>160)s.f.a=1;if(s.f.a)a.x=near(a.x,-60,4);if(s.p.x>455)s.f.b=1;if(s.f.b)b.y=near(b.y,FLOOR-18,4)}},
+{name:'はずかしがりの扉',hi:'扉、まだ人見知りが治ってなくて。',
+ die:'1往復で済むと思った？ 運動不足だよ。',hint:'扉は左へ逃げて、また右へ戻る。最後の右行きで、まん中より先の床が抜けるよ。',
+ make:()=>({p:{x:110},door:{x:590},solids:[fl(0,280),fl(280,350),fl(350,420,{id:'a'}),fl(420,640)]}),
+ tick(s){if(!s.f.a&&s.p.x>515)s.f.a=1;if(s.f.a===1&&s.door.x===30&&s.p.x<150)s.f.a=2;
+  if(s.f.a){const t=s.f.a===1?30:590;s.door.x=near(s.door.x,t,12);s.door.run=s.door.x!==t||s.f.a===1}
+  if(s.f.a===2&&s.p.x>285)s.get('a').drop=1}},
+{name:'頭上注意',hi:'「！」はただの飾り。もう知ってるよね。',
+ die:'「！」って、注意って意味だよ。習わなかった？',hint:'今度は「！」の石だけが落ちる。少し手前で待ってから越えて。',
+ make:()=>({solids:[fl(0,640),{x:160,y:-6,w:56,h:56,mark:1,id:'a'},{x:300,y:-6,w:56,h:56},{x:430,y:-6,w:56,h:56,id:'b',mark:1}]}),
+ tick(s){if(s.p.x>105)s.get('a').fall=1;if(s.p.x>375)s.get('b').fall=1}},
+{name:'操作はそのまま',hi:'まん中の線で逆になる。覚えててえらいね。',
+ die:'線のところで逆になる、とは限らないよ。',hint:'穴の上で左右が逆になるよ。跳んだら、すぐ反対を押して。線で元に戻る。',
+ make:()=>({solids:[fl(0,170),fl(230,400),fl(460,640)],line:310}),
+ tick(s){const f=s.f,x=s.p.x,go=k=>{f[k]=1;s.flip=!s.flip;s.ev.push('flip')};if(x>172&&!f.a)go('a');if(x>310&&!f.b)go('b');if(x>402&&!f.c)go('c')}},
+{name:'親切な足場',hi:'見えない足場、もう場所は知ってるもんね。',
+ die:'見えるからって、乗れるとは言ってない。',hint:'2つめの足場は絵だけ。はしから思いきり跳ぶと、その右下に見えない足場があるよ。',
+ make:()=>({solids:[fl(0,130),{x:190,y:270,w:60,h:16},{x:310,y:270,w:60,h:16,paint:1},{x:370,y:302,w:72,h:16,id:'d',ghost:1},fl(530,640)]}),
+ tick(s){if(s.on==='d')s.get('d').ghost=0}},
+{name:'出口はあちら',hi:'この面、好きでしょ。すぐ終わるもんね。',
+ die:'うしろの扉、そんなに好きだった？',hint:'看板は本当。「出口」と書いてあるほうが出口だよ。',
+ make:()=>({p:{x:95},door:{x:590,sign:1},fake:{x:30,back:1},solids:[fl(0,250),fl(315,640)],spikes:[sp(430,36)]}),
+ tick(s){}},
+{name:'なにもしないよ',hi:'前と同じ。信じて、歩いて。',
+ die:'何回信じるの？ そういうところ、きらいじゃないよ。',hint:'まん中の針だけ引っこまない。そこだけ跳んで、ほかでは跳ばない。',
+ make:()=>({solids:[fl(0,640)],spikes:[sp(180,36,{id:'a'}),sp(310,36),sp(440,36,{id:'c'}),{x:0,y:-20,w:640,h:18,id:'top',down:1}]}),
+ tick(s){for(const k of'ac'){const a=s.get(k);if(s.p.x>a.x-62)a.y=near(a.y,FLOOR+4,3)}if(s.ev.includes('jump')&&(s.p.x<230||s.p.x>375))s.f.j=1;if(s.f.j)s.get('top').y+=14}},
+// 特別面。針と左右反転だけ
+{name:'針、三者三様',hi:'針が苦手って聞いたから、3本用意したよ。',
+ die:'針にも性格があるの。覚えてあげて。',hint:'1本目は来る。2本目は逃げる。3本目は、また来る。',
+ make:()=>({solids:[fl(0,640)],spikes:[sp(210,36,{id:'a'}),sp(325,36,{id:'b'}),sp(545,30,{id:'c'})]}),
+ tick(s){const a=s.get('a'),b=s.get('b'),c=s.get('c'),x=s.p.x,f=s.f;if(x>105)f.a=1;if(f.a)a.x=near(a.x,-60,4);if(x>255)f.b=1;if(f.b)b.x=near(b.x,385,5);if(x>435)f.c=1;if(f.c)c.x=near(c.x,-60,3)}},
+{name:'線は三本',hi:'線を越えると左右が逆になるよ。ほんとだよ。',
+ die:'全部の線が、とは言ってない。',hint:'逆になるのは1本目と3本目だけ。まん中の線は、ただの線。',
+ make:()=>({solids:[fl(0,220),fl(280,430),fl(490,640)],lines:[165,350,530]}),
+ tick(s){const x=s.p.x;for(const[k,l]of[['a',165],['c',530]])if(x>l&&!s.f[k]){s.f[k]=1;s.flip=!s.flip;s.ev.push('flip')}}},
+{name:'うしろの正面',hi:'今度の針は、うしろから行くね。ゆっくりでいいよ。',
+ die:'ゆっくりでいいって、針に言ったんだけど。',hint:'最初の線で逆、穴の上で元に戻る。針より足は速いから、あわてないで。',
+ make:()=>({p:{x:60},solids:[fl(0,320),fl(385,640)],spikes:[sp(-60,36,{id:'a'})],lines:[150]}),
+ tick(s){const x=s.p.x,a=s.get('a');if(x>75)s.f.s=1;if(s.f.s)a.x+=2.2;for(const[k,l]of[['a',150],['b',325]])if(x>l&&!s.f[k]){s.f[k]=1;s.flip=!s.flip;s.ev.push('flip')}}},
+{name:'鏡',hi:'この針はきみのまね。きみが止まれば、針も止まる。',
+ die:'自分にぶつかった気分は、どう？',hint:'針とは、まん中の線でぶつかる。跳びこえた瞬間に左右が逆。扉の前にも、もう1本。',
+ make:()=>({solids:[fl(0,640)],spikes:[sp(564,36,{id:'a'}),sp(520,30,{id:'b',y:FLOOR})],lines:[311]}),
+ tick(s){const x=s.p.x,b=s.get('b');s.get('a').x=604-x;if(x>311&&!s.f.a){s.f.a=1;s.flip=!s.flip;s.ev.push('flip')}if(x>425)s.f.b=1;if(s.f.b)b.y=near(b.y,FLOOR-18,3)}}
+];
+const COURSES=[{s:0,n:8,l:'',key:'ijiwaru-best'},{s:8,n:8,l:'裏',key:'ijiwaru-best-ura'},{s:16,n:4,l:'特',key:'ijiwaru-best-toku'}];
+const course=i=>i<8?0:i<16?1:2;
+const getter=s=>s.get=id=>s.solids.find(o=>o.id===id)||s.spikes.find(o=>o.id===id);
+function start(i){const m=STAGES[i].make(),s={i,t:0,f:{},ev:[],solids:m.solids,spikes:m.spikes||[],door:{x:590,...m.door},fake:m.fake,lines:m.lines||(m.line?[m.line]:[]),
+ p:{x:40,y:FLOOR-PH,vy:0,face:1,...m.p},air:0,buf:0,pj:false,flip:false,on:null,jumped:false,dead:false,win:false};getter(s);return s}
+const hit=(p,o,i=0)=>p.x+PW>o.x+i&&p.x<o.x+o.w-i&&p.y+PH>o.y+i&&p.y<o.y+o.h-i;
+function step(s,dir,jump){
+ if(s.dead||s.win)return;s.t++;const p=s.p;s.ev.length=0;
+ if(s.flip)dir=-dir;if(dir)p.face=dir;p.run=dir;
+ s.buf=jump&&!s.pj?7:Math.max(0,s.buf-1);s.air++;
+ if(s.buf&&s.air<=5){p.vy=-8.6;s.buf=0;s.air=9;s.jumped=true;s.ev.push('jump')}
+ if(!jump&&s.pj&&p.vy<-3.5)p.vy=-3.5;s.pj=jump;
+ STAGES[s.i].tick(s);
+ for(const o of s.solids){
+  if(o.drop){o.v=(o.v||2)+.8;o.y=Math.min(500,o.y+o.v)}
+  if(o.fall&&!o.done){o.v=Math.min(10,(o.v||3)+1);o.y+=o.v;if(o.y+o.h>=FLOOR){o.y=FLOOR-o.h;o.done=1;s.ev.push('thud')}if(hit(p,o)){s.dead=true;return}}}
+ const solid=s.solids.filter(o=>!o.drop&&!o.paint);
+ p.x=Math.max(0,Math.min(640-PW,p.x+dir*3));
+ for(const o of solid)if(hit(p,o))p.x=dir>0?o.x-PW:o.x+o.w;
+ p.vy=Math.min(11,p.vy+.5);p.y+=p.vy;s.on=null;
+ for(const o of solid)if(hit(p,o)){if(p.vy>0){p.y=o.y-PH;s.air=0;s.on=o.id||'floor'}else{p.y=o.y+o.h;if(o.ghost)o.ghost=0}p.vy=0}
+ if(p.y>370||s.spikes.some(o=>o.y<FLOOR&&hit(p,o,4)))s.dead=true;
+ const D=d=>({x:d.x,y:FLOOR-44,w:28,h:44});
+ if(s.fake&&hit(p,D(s.fake),6)){s.dead=true;s.boom=true}
+ if(!s.dead&&!s.door.run&&hit(p,D(s.door),6))s.win=true;
+}
+</script>
+<script>{
+const $=i=>document.getElementById(i),cv=$('cv'),g=cv.getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const C={sky:'#ff9aa8',pale:'#ffc2c4',plum:'#4a1942',mid:'#6d2a5c',ink:'#260d22',cream:'#fff5df',sun:'#ffd23f',red:'#e8274b'};
+let st={i:0,deaths:0,here:0,quits:0,time:0,play:false,end:false},s=start(0),wait=0,bits=[],mood=0,shake=0,sure=false,ex=0,ey=0,tick=0;
+const key={l:0,r:0,j:0};
+const TAUNT=['もう一回やる？ やるよね。','今の、録画しておけばよかった。','惜しい。うそ、全然惜しくない。','こっちは何時まででも付き合うよ。','同じところで？ ていねいだね。','上手になってきたよ。やられ方が。'];
+const say=t=>$('say').textContent=t;
+let best=[null,null,null];try{best=COURSES.map(k=>JSON.parse(localStorage.getItem(k.key)))}catch(e){}
+const hud=()=>{const K=COURSES[course(st.i)];$('stN').textContent=K.l+(st.i-K.s+1);$('nN').textContent=K.n;$('dN').textContent=st.deaths;$('quit').hidden=!(st.play&&st.here>=8);$('best').textContent=COURSES.map((k,i)=>best[i]===null?'':(k.l&&k.l+'の')+'最少ミス '+best[i]+'回').filter(Boolean).join('、')};
+// 音
+let ac,mute=false;
+function beep(f,to,d,type='square'){if(mute||!ac)return;const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);v.gain.setValueAtTime(.06,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+d)}
+function load(i,fresh){if(fresh){st.i=i;st.here=0;say(STAGES[i].hi)}s=start(st.i);wait=0;bits=[];sure=false;$('quit').textContent='降参する';hud()}
+function die(){st.deaths++;st.here++;mood=1;shake=calm?0:10;wait=38;beep(300,60,.35,'sawtooth');
+ for(let k=0;k<14;k++)bits.push({x:s.p.x+9,y:Math.min(340,s.p.y+11),a:Math.random()*8-4,b:-Math.random()*8-1,r:2+Math.random()*4});
+ const S=STAGES[st.i];say(st.here===1?S.die:st.here%4===0?'見てられないからヒント。'+S.hint:TAUNT[(st.here+st.i)%TAUNT.length]);hud()}
+function next(){const K=COURSES[course(st.i)];if(st.i===K.s+K.n-1)finish();else load(st.i+1,true)}
+function finish(){const c3=course(st.i),U=c3===1,T=c3===2;st.play=false;st.end=true;const d=st.deaths,q=st.quits,m=Math.floor(st.time/3600),c=Math.floor(st.time/60)%60;
+ if(!q&&(best[c3]===null||d<best[c3])){best[c3]=d;try{localStorage.setItem(COURSES[c3].key,d)}catch(e){}}
+ $('oh').textContent=q?'まあ、着いたね':T?'弱点、なくなっちゃった':U?'裏まで抜けるなんて':'くやしい、クリアされた';
+ $('op').textContent=`ミス ${d}回、降参 ${q}回、${m}分${c}秒。`+(q?'降参したぶんは数えてあるからね。':d===0?'ノーミス？ 中身を見たでしょ。':d<10?'罠の置き方が甘かったみたい。次は覚えてて。':d<30?'ちゃんと全部ひっかかってくれて、作ったかいがあったよ。':'ここまで粘るとは思わなかった。ちょっとだけ見直した。');
+ $('go').textContent='表をもう一回';$('over').hidden=false;say(T?'針も反転も、もう効かないの？ つまんない。……うそ、おみごと。':U?'……もう罠がない。今日のところは、帰してあげる。':'最後のは本当に何もしなかったでしょ？ いい人だからね。');hud();$('go').focus()}
+const begin=i=>{try{ac=ac||new AudioContext();ac.resume()}catch(e){}if(i!==null)st={i,deaths:0,here:0,quits:0,time:0,end:false};st.play=true;$('over').hidden=true;load(st.i,true);cv.focus()};
+$('go').onclick=()=>begin(st.end||!st.time?0:null);$('ura').onclick=()=>begin(8);$('toku').onclick=()=>begin(16);
+$('re').onclick=()=>{if(st.play)load(st.i);cv.focus()};
+$('snd').onclick=e=>{mute=!mute;e.target.textContent=mute?'音 なし':'音 あり';e.target.setAttribute('aria-pressed',!mute)};
+$('quit').onclick=()=>{if(!sure){sure=true;$('quit').textContent='本当に降参する';say('え、もう？ もう一度押したら、負けを認めて次へ行かせてあげる。');return}st.quits++;next();cv.focus()};
+const map={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'j',Space:'j',KeyW:'j',KeyZ:'j'};
+addEventListener('keydown',e=>{if(!st.play||e.ctrlKey||e.metaKey||e.altKey)return;if(e.code==='KeyR'&&!e.repeat)load(st.i);const k=map[e.code];if(!k||(e.code==='Space'&&e.target.tagName==='BUTTON'))return;e.preventDefault();key[k]=1});
+addEventListener('keyup',e=>{const k=map[e.code];if(k)key[k]=0});
+addEventListener('blur',()=>key.l=key.r=key.j=0);
+for(const[id,k]of[['pl','l'],['pr','r'],['pj','j']]){const b=$(id);b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);key[k]=1};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>key[k]=0;b.oncontextmenu=e=>e.preventDefault()}
+// 1/60秒ぶん進める
+function update(){tick++;mood*=.985;shake*=.85;for(const b of bits){b.x+=b.a;b.y+=b.b;b.b+=.45}
+ if(!st.play)return;st.time++;
+ if(wait){if(--wait===0)s.win?next():load(st.i);return}
+ step(s,key.r-key.l,!!key.j);
+ for(const e of s.ev){if(e==='jump')beep(260,520,.12);if(e==='thud'){beep(90,40,.2);shake=calm?0:6}if(e==='flip'){say('あ、左右いれかえといたよ。');beep(700,200,.2,'triangle')}}
+ if(s.dead)die();else if(s.win){wait=30;say(['ちっ。','まあ、今のは練習だから。','へえ。','たまたまでしょ。'][st.i%4]);beep(440,990,.3,'triangle')}}
+// 描画
+const rr=(x,y,w,h,r,c)=>{g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()};
+const el=(x,y,a,b,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,a,b,0,0,7);g.fill()};
+function face(){const k=mood,px=s.p.x+9,py=s.p.y;ex+=((px-320)/320*13-ex)*.12;ey+=((py-150)/200*9-ey)*.12;
+ const y=calm?0:Math.sin(tick/50)*3;g.save();g.translate(320,y);
+ g.fillStyle=C.plum;for(const m of[-1,1]){g.beginPath();g.moveTo(m*110,105);g.quadraticCurveTo(m*190,80,m*182,14);g.quadraticCurveTo(m*230,80,m*195,150);g.fill()}
+ g.beginPath();g.ellipse(0,250,232,190,0,0,7);g.fill();
+ g.fillStyle=C.mid;g.beginPath();g.ellipse(-20,250,205,172,0,3.5,5.1);g.ellipse(-10,262,205,172,0,5.1,3.5,true);g.fill();
+ for(const m of[-1,1]){g.save();g.beginPath();g.ellipse(m*82,150,46,34-k*8,0,0,7);g.clip();g.fillStyle=C.cream;g.fillRect(m*82-50,110,100,80);
+  el(m*82+ex,152+ey,15,17,C.ink);el(m*82+ex+5,146+ey,4,4,C.cream);
+  g.fillStyle=C.mid;g.beginPath();g.moveTo(m*82-m*54,134+k*8);g.lineTo(m*82+m*54,112);g.lineTo(m*82+m*54,90);g.lineTo(m*82-m*54,90);g.fill();g.restore()}
+ const w=78+k*44,h=14+k*34;g.fillStyle=C.red;g.beginPath();g.moveTo(-w,205-k*8);g.quadraticCurveTo(0,205+h,w,196-k*14);g.quadraticCurveTo(10,205+h*2.4,-w,205-k*8);g.fill();
+ g.save();g.clip();g.fillStyle=C.cream;for(let i=-6;i<7;i++){g.beginPath();g.moveTo(i*20-9,190);g.lineTo(i*20+9,190);g.lineTo(i*20,216+h*.75);g.fill()}g.restore();g.restore()}
+function door(d){const sign=d.sign;const x=d.x,y=FLOOR-44;rr(x-4,y-5,36,49,[18,18,0,0],C.ink);rr(x,y,28,44,[14,14,0,0],d.back?C.pale:C.sun);rr(x+4,y+6,20,38,[10,10,0,0],d.back?'#e9828f':'#f0aa1f');el(x+20,y+26,2.5,2.5,C.ink);
+ if(sign){rr(x-26,y-46,66,30,8,C.cream);g.fillStyle=C.ink;g.font='700 22px "Zen Maru Gothic",sans-serif';g.textAlign='center';g.fillText('出口',x+7,y-23)}}
+function spikes(o){const n=Math.max(1,Math.round(o.w/12)),w=o.w/n;for(let i=0;i<n;i++){const x=o.x+i*w,a=o.down?o.y:o.y+o.h,b=o.down?o.y+o.h:o.y;g.fillStyle=C.cream;g.beginPath();g.moveTo(x,a);g.lineTo(x+w/2,b);g.lineTo(x+w,a);g.fill();g.fillStyle=C.sky;g.beginPath();g.moveTo(x+w/2,a);g.lineTo(x+w/2,b);g.lineTo(x+w,a);g.fill()}}
+function hero(){const p=s.p,r=p.run&&s.air<2&&!calm?Math.sin(s.t*.6)*4:0,x=p.x+9,y=p.y;
+ g.strokeStyle=C.ink;g.lineWidth=4;g.lineCap='round';g.beginPath();g.moveTo(x-4,y+16);g.lineTo(x-4+r,y+20);g.moveTo(x+4,y+16);g.lineTo(x+4-r,y+20);g.stroke();
+ rr(x-10,y-3,20,21,9,C.ink);rr(x-8,y-1,16,17,7,C.cream);rr(x-8,y+10,16,6,[0,0,7,7],C.sun);
+ el(x+p.face*2-2.5,y+6,1.6,2.4,C.ink);el(x+p.face*2+3,y+6,1.6,2.4,C.ink)}
+function draw(){const W=cv.clientWidth,q=Math.min(3,devicePixelRatio||1),w=Math.round(W*q);if(!w)return;if(cv.width!==w){cv.width=w;cv.height=Math.round(w*9/16)}
+ g.setTransform(w/640,0,0,w/640,0,0);const a=g.createLinearGradient(0,0,0,300);a.addColorStop(0,C.sky);a.addColorStop(1,'#ffc79a');g.fillStyle=a;g.fillRect(0,0,640,360);
+ el(90,70,60,14,C.pale);el(130,60,40,16,C.pale);el(560,50,64,13,C.pale);el(525,42,34,14,C.pale);
+ if(shake>.4)g.translate(Math.random()*shake-shake/2,Math.random()*shake-shake/2);
+ face();
+ g.fillStyle='#8d3360';g.beginPath();g.moveTo(-20,380);g.lineTo(-20,262);for(let i=0;i<=8;i++)g.quadraticCurveTo(i*85-42,232+i%3*8,i*85,262);g.lineTo(700,380);g.fill();
+ for(const l of s.lines){g.setLineDash([6,8]);g.strokeStyle=C.cream;g.lineWidth=3;g.beginPath();g.moveTo(l+9,150);g.lineTo(l+9,FLOOR);g.stroke();g.setLineDash([])}
+ for(const o of s.spikes)spikes(o);
+ door(s.door);if(s.fake)door(s.fake);
+ const red=[];for(const o of s.solids){if(o.ghost)continue;const land=o.h===90;g.fillStyle=C.ink;
+  if(land){const x=Math.floor(o.x),w=o.w+(o.drop||o.x+o.w>=640||!s.solids.some(b=>!b.drop&&b.x===o.x+o.w)?0:2);g.fillRect(x,o.y,w,o.h);red.push([x,o.y,w,7])}
+  else{rr(o.x,o.y,o.w,o.h,6,C.ink);rr(o.x+3,o.y+3,o.w-6,o.h-(o.h>40?12:9),4,o.h>40?'#b34a6c':C.red);
+   if(o.mark){g.fillStyle=C.sun;g.font='400 32px "Dela Gothic One",sans-serif';g.textAlign='center';g.fillText('！',o.x+o.w/2,o.y+38)}}}
+ g.fillStyle=C.red;for(const a of red)g.fillRect(...a);
+ if(s.boom){el(s.fake.x+14,FLOOR-22,40,36,C.sun);el(s.fake.x+14,FLOOR-22,24,22,C.cream)}
+ if(!s.dead&&!s.win)hero();
+ for(const b of bits)el(b.x,b.y,b.r,b.r,C.cream);
+ g.fillStyle=C.cream;g.font='700 20px "Zen Maru Gothic",sans-serif';g.textAlign='left';g.fillText(STAGES[st.i].name,16,346)}
+let last=0,acc=0;
+function loop(t){acc+=Math.min(100,t-last);last=t;while(acc>=1000/60){update();acc-=1000/60}draw();requestAnimationFrame(loop)}
+function boot(d){if(d&&d.st&&d.st.i<20&&!d.st.end){st={...d.st,play:false};if(st.time)$('go').textContent='続きから';s=start(st.i);say(STAGES[st.i].hi)}hud();requestAnimationFrame(loop)}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({st}));hot?.ready?hot.ready(boot):boot(hot?.data);
+}</script></body></html>

@@ -1,5 +1,5 @@
 {
-  "name": "smartball",
+  "name": "game",
   "private": true,
   "scripts": {
     "test": "node --test tests/*.test.cjs"
