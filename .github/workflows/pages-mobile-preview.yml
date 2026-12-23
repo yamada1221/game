@@ -1,10 +1,9 @@
-name: Deploy smartball to GitHub Pages
+name: Deploy games to GitHub Pages
 
 on:
   push:
     branches:
       - main
-      - dev/mobile-ui
   workflow_dispatch:
 
 permissions:
